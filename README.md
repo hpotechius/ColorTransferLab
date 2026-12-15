@@ -120,10 +120,24 @@ SIGNAL_SERVER = "http://localhost:8071"
   source env/bin/activate
   pip install -r requirements.txt
   pip install git+https://github.com/facebookresearch/detectron2.git@main
-
-  # Optional: To enable semantic segmentation support
-  pip install git+https://github.com/facebookresearch/sam3.git
 ```
+
+SAM3 image segmentation runs on CUDA when available and on the CPU on macOS.
+The CPU path does not require Triton. Model and image processing use the same
+device, and CUDA mixed precision is enabled only on CUDA. CPU inference is slower;
+the image features are reused across all enabled semantic classes.
+
+For an existing ComputeNode environment, install the tested SAM3 version and its
+tokenizer vocabulary:
+
+```bash
+python -m pip install "sam3==0.1.4" openai-clip
+```
+
+Request access to the [SAM3 weights](https://huggingface.co/facebook/sam3) and
+authenticate once with `hf auth login`. The first segmentation downloads the
+weights (about 3.5 GB); later requests reuse the Hugging Face cache. Restart the
+ComputeNode after updating its dependencies or code.
 
 ### 2.3 Notes
 - Due to the WebRTC-based system architecture, the client and compute node do not need to run on the same system.

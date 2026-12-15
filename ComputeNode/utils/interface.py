@@ -8,17 +8,18 @@ Please see the LICENSE file that should have been included as part of this packa
 """
 
 from PyQt6.QtWidgets import QApplication, QMainWindow, QPushButton, QHBoxLayout, QVBoxLayout, QLineEdit, QWidget, QLabel, QFrame, QTextEdit, QSpacerItem, QSizePolicy, QProgressBar, QCheckBox, QComboBox
-from PyQt6.QtGui import QColor, QPalette
+from PyQt6.QtGui import QColor, QIcon, QPalette
 from qasync import QEventLoop, asyncSlot
 from datetime import datetime
 import asyncio
 import pkg_resources
-from PyQt6.QtCore import QMetaObject, Qt, Q_ARG
+from PyQt6.QtCore import QMetaObject, Qt, Q_ARG, pyqtSignal, pyqtSlot
 import os
 from utils.utils import Utils
 import psycopg
 import json
 import subprocess
+from pathlib import Path
 
 # ----------------------------------------------------------------------------------------------------------------------
 # ----------------------------------------------------------------------------------------------------------------------
@@ -26,6 +27,8 @@ import subprocess
 # ----------------------------------------------------------------------------------------------------------------------
 # ----------------------------------------------------------------------------------------------------------------------
 class MainWindow(QMainWindow):
+    _terminal_message = pyqtSignal(str, str)
+
     # ------------------------------------------------------------------------------------------------------------------
     # 
     # ------------------------------------------------------------------------------------------------------------------
@@ -103,6 +106,7 @@ class MainWindow(QMainWindow):
         # Set main widget and layout
         main_widget.setLayout(main_layout)
         self.setCentralWidget(main_widget)
+        self._terminal_message.connect(self._print_to_terminal)
 
     # ------------------------------------------------------------------------------------------------------------------
     # 
@@ -634,6 +638,11 @@ class MainWindow(QMainWindow):
     # 
     # ------------------------------------------------------------------------------------------------------------------
     def print_to_terminal(self, text, msg_type="info"):
+        # AutoConnection queues worker messages on the window's GUI thread.
+        self._terminal_message.emit(text, msg_type)
+
+    @pyqtSlot(str, str)
+    def _print_to_terminal(self, text, msg_type):
         if msg_type == "info":
             col = "orange"
         elif msg_type == "recv":
@@ -771,6 +780,10 @@ class Interface():
         app.setPalette(dark)
 
         app.setApplicationName("ColorTransferLab - ComputeNode")
+        # macOS uses the application icon in the Dock. Resolve it relative to
+        # this module so it also loads when launched from another directory.
+        icon_path = Path(__file__).resolve().parents[1] / "files" / "system" / "logo512.png"
+        app.setWindowIcon(QIcon(str(icon_path)))
 
         # qasync-Event-Loop starten
         loop = QEventLoop(app)

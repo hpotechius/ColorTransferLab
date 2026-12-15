@@ -10,5 +10,6 @@ decord
 pycocotools
 psutil
 psycopg[binary]
-sam3
+sam3==0.1.4
+openai-clip
 setuptools<82

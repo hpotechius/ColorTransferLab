@@ -23,6 +23,11 @@ import asyncio
 from os import path
 import zipfile
 import importlib.util
+from concurrent.futures import ThreadPoolExecutor
+
+# Keep expensive SAM3 jobs off the UI loop and avoid loading several models
+# concurrently when multiple segmentation requests arrive.
+_segmentation_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sam3")
 
 # ------------------------------------------------------------------------------------------------------------------
 # Handles the request for the database structure and sends it back to the client.
@@ -49,13 +54,7 @@ async def handlerGetDatabaseStructure(client, message, client_id):
 # ------------------------------------------------------------------------------------------------------------------
 # Handles the request for semantic segmentation.
 # ------------------------------------------------------------------------------------------------------------------
-async def handlerSemantics(client, message, client_id):
-    data_recv_string = json.loads(message)
-    command_recv = data_recv_string["command"]
-    data_recv = data_recv_string["data"]
-
-    Utils.printRECV(f"Client requests semantics via: {command_recv}.", client.window)
-
+def _segment_and_save(client, data_recv):
     # Load input image from files/data
     img_path = os.path.join("files/data", data_recv["image"])
     in_img = Image(file_path=img_path)
@@ -70,6 +69,17 @@ async def handlerSemantics(client, message, client_id):
 
     # Save segmentation
     out_img.write(seg_out_path.split(".")[0])
+
+
+async def handlerSemantics(client, message, client_id):
+    data_recv_string = json.loads(message)
+    command_recv = data_recv_string["command"]
+    data_recv = data_recv_string["data"]
+
+    Utils.printRECV(f"Client requests semantics via: {command_recv}.", client.window)
+
+    loop = asyncio.get_running_loop()
+    await loop.run_in_executor(_segmentation_executor, _segment_and_save, client, data_recv)
 
     data_recv["abstractPath"] = data_recv["image"]
     data_recv["rid"] = data_recv["view"]
